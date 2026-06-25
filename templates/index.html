@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcript Maker — AI Video Transcription</title>
+  <meta name="description" content="Upload any video and get an AI-powered transcript instantly. Powered by OpenAI Whisper running locally on your GPU." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <!-- Animated background orbs -->
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- ── Header ───────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-icon">⚡</span>
+        <span class="logo-text">Transcript<span class="logo-accent">Maker</span></span>
+      </div>
+      <div id="modelBadge" class="model-badge model-badge--loading">
+        <span class="badge-dot"></span>
+        <span id="modelBadgeText">Loading model…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Main ─────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- Hero -->
+    <section class="hero">
+      <h1 class="hero-title">
+        Turn <span class="gradient-text">any video</span><br/>into text instantly
+      </h1>
+      <p class="hero-subtitle">
+        Powered by OpenAI Whisper · Runs on your GPU · No API key needed
+      </p>
+    </section>
+
+    <!-- Upload Card -->
+    <section class="card upload-card" id="uploadSection">
+      <div
+        id="dropZone"
+        class="drop-zone"
+        role="button"
+        tabindex="0"
+        aria-label="Drop video file here or click to browse"
+      >
+        <div class="drop-zone__inner">
+          <div class="drop-zone__icon" id="dropIcon">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect x="4" y="12" width="56" height="40" rx="6" stroke="currentColor" stroke-width="3"/>
+              <path d="M26 22l14 10-14 10V22z" fill="currentColor"/>
+            </svg>
+          </div>
+          <p class="drop-zone__title" id="dropTitle">Drop your video here</p>
+          <p class="drop-zone__sub" id="dropSub">or click to browse · MP4, MOV, AVI, MKV, WebM</p>
+          <button class="btn btn-ghost" id="browseBtn" type="button">Browse Files</button>
+        </div>
+        <input type="file" id="fileInput" accept="video/*" style="display:none" aria-hidden="true" />
+      </div>
+    </section>
+
+    <!-- Progress Card (hidden initially) -->
+    <section class="card progress-card hidden" id="progressSection">
+      <div class="progress-header">
+        <div class="file-info">
+          <span class="file-icon">🎬</span>
+          <div>
+            <div class="file-name" id="progressFileName">video.mp4</div>
+            <div class="file-status" id="progressStatus">Starting…</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="cancelBtn" type="button">✕ Cancel</button>
+      </div>
+      <div class="progress-track">
+        <div class="progress-bar" id="progressBar" style="width:0%"></div>
+      </div>
+      <div class="progress-steps">
+        <div class="step" id="step-upload">
+          <span class="step-dot"></span>Upload
+        </div>
+        <div class="step" id="step-extract">
+          <span class="step-dot"></span>Extract Audio
+        </div>
+        <div class="step" id="step-transcribe">
+          <span class="step-dot"></span>Transcribe
+        </div>
+        <div class="step" id="step-done">
+          <span class="step-dot"></span>Done
+        </div>
+      </div>
+    </section>
+
+    <!-- Video Preview + Result (hidden initially) -->
+    <section class="results-grid hidden" id="resultsSection">
+
+      <!-- Video Player -->
+      <div class="card video-card">
+        <h2 class="card-title">Preview</h2>
+        <video id="videoPlayer" controls class="video-player">
+          Your browser does not support video.
+        </video>
+        <div class="video-meta" id="videoMeta"></div>
+      </div>
+
+      <!-- Transcript -->
+      <div class="card transcript-card">
+        <div class="transcript-header">
+          <h2 class="card-title">Transcript</h2>
+          <div class="transcript-actions">
+            <button class="btn btn-ghost btn-sm" id="copyBtn" type="button">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+              Copy
+            </button>
+            <div class="dropdown" id="downloadDropdown">
+              <button class="btn btn-primary btn-sm" id="downloadBtn" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Download
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+              </button>
+              <div class="dropdown-menu hidden" id="downloadMenu">
+                <a class="dropdown-item" id="dlTxt" href="#" data-fmt="txt">📄 Plain Text (.txt)</a>
+                <a class="dropdown-item" id="dlSrt" href="#" data-fmt="srt">🎞 Subtitles (.srt)</a>
+                <a class="dropdown-item" id="dlVtt" href="#" data-fmt="vtt">📺 WebVTT (.vtt)</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="transcript-meta" id="transcriptMeta"></div>
+
+        <div class="transcript-body" id="transcriptBody">
+          <!-- Segments injected by JS -->
+        </div>
+
+        <button class="btn btn-ghost btn-sm new-video-btn" id="newVideoBtn" type="button">
+          + Transcribe Another Video
+        </button>
+      </div>
+    </section>
+
+    <!-- Error Banner -->
+    <div class="error-banner hidden" id="errorBanner" role="alert">
+      <span class="error-icon">⚠</span>
+      <span id="errorText">An error occurred.</span>
+      <button class="error-close" id="errorClose" type="button" aria-label="Dismiss">✕</button>
+    </div>
+
+  </main>
+
+  <!-- ── Footer ───────────────────────────────────────────── -->
+  <footer class="footer">
+    <p>Transcript Maker · OpenAI Whisper <code>small</code> · CUDA GPU Accelerated</p>
+  </footer>
+
+  <script src="/static/script.js"></script>
+</body>
+</html>
